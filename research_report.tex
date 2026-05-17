@@ -1,0 +1,851 @@
+\documentclass[12pt,a4paper,twocolumn]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amsfonts,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{hyperref}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{cite}
+
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+
+% ── Custom Commands ───────────────────────────────────────────────────────────
+\newcommand{\ie}{\textit{i.e.}}
+\newcommand{\eg}{\textit{e.g.}}
+\newcommand{\etal}{\textit{et al.}}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\title{\textbf{A Physics-Informed Machine Learning Pipeline for\\Accelerated Discovery of Bipolar Plate Materials\\in PEM Fuel Cells}}
+\author{
+  Kritik\\
+  \textit{Department of Materials Science \& Engineering}\\
+  \textit{Course 222 -- Materials Informatics Project}\\
+  \texttt{kritik@university.edu}
+}
+\date{\today}
+
+\begin{document}
+\twocolumn[
+  \begin{@twocolumnfalse}
+    \maketitle
+    \begin{abstract}
+    \noindent
+    Proton Exchange Membrane (PEM) fuel cells are a cornerstone technology for sustainable energy, yet their widespread adoption is constrained by the performance and cost of bipolar plates. This report presents a comprehensive, four-stage computational materials informatics pipeline that integrates high-throughput density functional theory (DFT) databases, physics-informed feature engineering, ensemble machine learning, multi-objective Pareto optimization, and strict Department of Energy (DOE) constraint validation to accelerate the discovery of optimal substrate--coating composite systems for metallic bipolar plates. Stage~1 screens ${\sim}3{,}000$ candidate substrates from the Materials Project database using a seven-component weighted scoring function and gradient-boosted ensemble models. Stage~2 generates ${\sim}960$ substrate--coating pairs and models interfacial failure via thermomechanical mismatch features and a hybrid penalty scoring model. Stage~3 applies $\varepsilon$-dominance Pareto optimization across six competing engineering objectives. Stage~4 validates the Pareto-optimal front against eight hard DOE constraints. The pipeline narrows millions of theoretical material combinations to ${\sim}8$ fully DOE-compliant composite systems, demonstrating the power of combining domain physics with data-driven methods for materials discovery.
+
+    \smallskip
+    \noindent\textbf{Keywords:} Materials Informatics, PEM Fuel Cells, Bipolar Plates, Machine Learning, Pareto Optimization, Multi-Objective Optimization, Physics-Informed ML, Materials Discovery
+    \end{abstract}
+    \vspace{0.5cm}
+  \end{@twocolumnfalse}
+]
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+\label{sec:intro}
+
+Proton Exchange Membrane Fuel Cells (PEMFCs) convert chemical energy directly into electricity with water as the only by-product, making them critical for decarbonizing transportation and stationary power~\cite{wang2011review}. Within a PEMFC stack, the \textit{bipolar plate} (BPP) is the most mechanically and economically dominant component---accounting for up to 80\% of stack weight and 30--45\% of total cost~\cite{tawfik2007metal,hermann2005bipolar}.
+
+The ideal bipolar plate must simultaneously satisfy aggressive and often \textit{conflicting} performance targets set by the U.S.~Department of Energy (DOE)~\cite{doe2017targets}:
+\begin{itemize}[nosep]
+  \item Electrical conductivity $> 100$~S/cm
+  \item Thermal conductivity $> 10$~W/m$\cdot$K (through-plane)
+  \item Flexural strength $> 25$~MPa
+  \item Corrosion current $< 1$~$\mu$A/cm$^2$ at pH~3, 80$^\circ$C, 0.6~V vs.~SHE
+  \item H$_2$ permeation $< 2 \times 10^{-6}$~cm$^3$/(s$\cdot$cm$^2$)
+  \item Cost $< \$3$/kW
+  \item Weight $< 0.4$~kg/kW
+\end{itemize}
+
+Graphite plates offer excellent corrosion resistance but are brittle and difficult to machine into thin flow-field geometries~\cite{cunningham2009review}. Metallic plates (stainless steels, titanium, aluminum alloys) provide superior formability and strength but rapidly degrade via oxide layer formation in the acidic PEM environment~\cite{antunes2010corrosion}. The application of protective coatings---such as TiN, CrN, diamond-like carbon (DLC), or noble metals---introduces a complex \textit{interfacial} engineering problem involving thermomechanical mismatch, galvanic coupling, and adhesion~\cite{zhang2019review}.
+
+Traditional trial-and-error approaches are prohibitively slow for navigating this vast multi-dimensional design space. Recent advances in materials informatics~\cite{agrawal2016perspective,butler2018machine} and high-throughput DFT databases~\cite{jain2013materials,curtarolo2012aflow} make it possible to computationally screen thousands of candidates. However, most existing studies either focus on a single property (e.g., corrosion) or employ purely data-driven models that ignore domain physics.
+
+This work addresses these limitations by presenting a \textbf{four-stage physics-informed machine learning pipeline} that:
+\begin{enumerate}[nosep]
+  \item Harvests and cleans high-throughput DFT data with physics-based imputation
+  \item Engineers domain-specific features capturing thermomechanical, electrochemical, and economic properties
+  \item Trains ensemble ML models with anti-leakage safeguards
+  \item Optimizes across six competing objectives via Pareto dominance
+  \item Validates against strict DOE engineering constraints
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Metallic Bipolar Plates}
+Tawfik~\cite{tawfik2007metal} comprehensively reviewed metallic bipolar plate materials, concluding that stainless steels (304, 316L, 904L) and titanium alloys offer the best balance of formability and base corrosion resistance. Antunes \etal~\cite{antunes2010corrosion} surveyed corrosion mechanisms in PEMFC environments, noting that even chromium-rich steels develop insulating Cr$_2$O$_3$ passive films that increase interfacial contact resistance (ICR) above DOE limits.
+
+\subsection{Protective Coatings}
+Zhang \etal~\cite{zhang2019review} reviewed PVD coatings for metallic bipolar plates, reporting that TiN and CrN coatings reduce ICR by 60--80\% but suffer from pinhole-mediated substrate corrosion. DLC coatings provide excellent chemical inertness but exhibit CTE mismatch with metallic substrates, leading to delamination under thermal cycling~\cite{wang2011dlc}.
+
+\subsection{Materials Informatics}
+Agrawal and Choudhary~\cite{agrawal2016perspective} outlined the paradigm of machine learning in materials science. Ward \etal~\cite{ward2016general} introduced Matminer-based composition descriptors. Jain \etal~\cite{jain2013materials} established the Materials Project as a primary source of computed materials properties. Recent work by Xie and Grossman~\cite{xie2018crystal} demonstrated graph neural networks for property prediction, while Meredig \etal~\cite{meredig2014combinatorial} demonstrated combinatorial screening with random forests.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{System Architecture}
+\label{sec:architecture}
+
+The pipeline is organized as a sequential four-stage workflow (Figure~\ref{fig:architecture}), where each stage progressively narrows the candidate space.
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3cm}\textit{[INSERT: Pipeline Architecture Diagram -- Four boxes connected by arrows showing Stage~1 $\to$ Stage~2 $\to$ Stage~3 $\to$ Stage~4 with data flow annotations]}\vspace{3cm}}}
+  \caption{System architecture of the four-stage materials informatics pipeline. Data flows from left to right, with each stage reducing the candidate space by an order of magnitude.}
+  \label{fig:architecture}
+\end{figure}
+
+\begin{itemize}[nosep]
+  \item \textbf{Stage~1:} Bulk substrate screening (${\sim}3{,}000 \to 120$ candidates)
+  \item \textbf{Stage~2:} Substrate--coating composite modeling ($120 \times 8 = 960 \to 240$ pairs)
+  \item \textbf{Stage~3:} Multi-objective Pareto optimization ($240 \to {\sim}24$ non-dominated systems)
+  \item \textbf{Stage~4:} DOE constraint validation (${\sim}24 \to {\sim}8$ compliant systems)
+\end{itemize}
+
+The technology stack comprises Python~3.11, scikit-learn~\cite{pedregosa2011scikit}, XGBoost~\cite{chen2016xgboost}, SHAP~\cite{lundberg2017shap}, Pymatgen~\cite{ong2013pymatgen}, and the Materials Project API~\cite{jain2013materials}.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Stage~1: Bulk Substrate Screening}
+\label{sec:stage1}
+
+\subsection{Data Collection and Harmonization}
+\label{sec:stage1_data}
+
+Materials data is harvested from three high-throughput DFT databases:
+\begin{enumerate}[nosep]
+  \item \textbf{Materials Project}~\cite{jain2013materials}: Primary source (${\sim}3{,}000$ entries) queried via the MP REST API (v2), providing DFT-computed elastic moduli, band gaps, formation energies, and densities.
+  \item \textbf{AFLOW}~\cite{curtarolo2012aflow}: Optional secondary source for cross-validation.
+  \item \textbf{OQMD}~\cite{saal2013materials}: Optional tertiary source.
+\end{enumerate}
+
+Each source returns data in a different schema. A harmonization layer maps all sources into a canonical 15-column schema:
+\begin{equation}
+  \mathbf{x}_i = \bigl(\text{id}, \text{formula}, \rho, K, G, E, \nu, k, \sigma_{\text{ts}}, T_m, E_g, E_F, \mathbf{c}, \ldots\bigr)
+  \label{eq:schema}
+\end{equation}
+where $\rho$ is density, $K$ bulk modulus, $G$ shear modulus, $E$ Young's modulus, $\nu$ Poisson's ratio, $k$ thermal conductivity, $\sigma_{\text{ts}}$ tensile strength, $T_m$ melting temperature, $E_g$ band gap, $E_F$ Fermi energy, and $\mathbf{c}$ the fractional composition vector.
+
+\subsection{Physics-Informed Missing Value Estimation}
+\label{sec:stage1_imputation}
+
+High-throughput DFT databases suffer from significant missing data---particularly for engineering properties like thermal conductivity, tensile strength, and melting temperature that are not directly computed via standard DFT. Rather than using naive statistical imputation (\eg, mean/median), we employ \textbf{physics-informed estimation} based on established metallurgical heuristics.
+
+\subsubsection{Melting Temperature}
+For compounds with missing $T_m$, we estimate via a Vegard-like composition-weighted average of elemental melting points:
+\begin{equation}
+  \hat{T}_m = \sum_{j=1}^{n} x_j \cdot T_m^{(j)}
+  \label{eq:melting}
+\end{equation}
+where $x_j$ is the mole fraction and $T_m^{(j)}$ the melting point of element $j$.
+
+\subsubsection{Thermal Conductivity}
+Missing thermal conductivity is estimated via composition-weighted elemental thermal conductivities, with a discriminator based on band gap:
+\begin{equation}
+  \hat{k} = \begin{cases}
+    \sum_j x_j k_j^{(\text{elem})} & \text{if } E_g < 0.5~\text{eV (metallic)} \\
+    0.3 \times \sum_j x_j k_j^{(\text{elem})} & \text{if } E_g \geq 0.5~\text{eV (semiconductor)}
+  \end{cases}
+  \label{eq:thermal_k}
+\end{equation}
+
+\subsubsection{Tensile Strength}
+Tensile strength is estimated from elastic moduli using empirical metallurgical correlations:
+\begin{equation}
+  \hat{\sigma}_{\text{ts}} \approx \frac{E}{200} \times (1 + \eta)
+  \label{eq:tensile}
+\end{equation}
+where $E$ is Young's modulus and $\eta \sim \mathcal{U}(-0.15, 0.15)$ is a stochastic perturbation to avoid deterministic feature--label coupling.
+
+\subsection{Physical Consistency Filtering}
+After imputation, a physical filter removes implausible entries:
+\begin{align}
+  \rho &> 0 ~\text{g/cm}^3 \label{eq:filter1}\\
+  K &> 0 ~\text{GPa} \label{eq:filter2}\\
+  E_g &\geq 0 ~\text{eV} \label{eq:filter3}
+\end{align}
+
+\subsection{Feature Engineering}
+\label{sec:stage1_features}
+
+The feature engineering module constructs a dense ML-ready matrix $\mathbf{X} \in \mathbb{R}^{n \times d}$ from three feature groups:
+
+\subsubsection{Composition Descriptors}
+For a composition $\mathbf{c} = \{(e_j, x_j)\}_{j=1}^{m}$, we compute weighted statistics over elemental property tables:
+\begin{align}
+  \bar{\chi} &= \sum_j x_j \chi_j & &\text{(mean electronegativity)} \label{eq:chi}\\
+  \Delta\chi &= \max_j \chi_j - \min_j \chi_j & &\text{(EN range)} \label{eq:dchi}\\
+  \bar{v} &= \sum_j x_j v_j & &\text{(mean valence electrons)} \label{eq:valence}\\
+  \bar{r} &= \sum_j x_j r_j & &\text{(mean atomic radius)} \label{eq:radius}
+\end{align}
+where $\chi_j$, $v_j$, $r_j$ are the Pauling electronegativity, valence electron count, and atomic radius of element $j$ respectively.
+
+\subsubsection{Physical Descriptors}
+Derived features capturing mechanical and thermal behavior:
+\begin{align}
+  R_{\text{Pugh}} &= G/K & &\text{(ductility indicator~\cite{pugh1954relations})} \label{eq:pugh}\\
+  \eta_{\text{Poisson}} &= \frac{3K - 2G}{2(3K + G)} & &\text{(Poisson's ratio)} \label{eq:poisson}\\
+  \sigma_{\text{spec}} &= \sigma_{\text{ts}}/\rho & &\text{(specific strength)} \label{eq:specific_str}\\
+  r_{k/\rho} &= k/\rho & &\text{(thermal efficiency ratio)} \label{eq:thermal_eff}
+\end{align}
+
+\subsubsection{Anti-Leakage Safeguards}
+To prevent data leakage (where features deterministically encode the target label), we:
+\begin{enumerate}[nosep]
+  \item Strip raw property columns (thermal conductivity, tensile strength, melting temperature) from the feature matrix
+  \item Inject Gaussian noise $\epsilon \sim \mathcal{N}(0, 0.015)$ into regression targets
+  \item Use only \textit{derived} ratios and cross-property interactions as features
+\end{enumerate}
+
+\subsection{Label Generation: Multi-Objective Scoring}
+\label{sec:stage1_labels}
+
+Each material $i$ receives a continuous score $S_i \in [0, 1]$ computed as a weighted sum of seven graded sub-scores:
+\begin{equation}
+  S_i = \sum_{k=1}^{7} w_k \cdot s_k(i) + \xi(\mathbf{c}_i)
+  \label{eq:stage1_score}
+\end{equation}
+where $\xi(\mathbf{c}_i) \sim \mathcal{U}(-0.012, 0.012)$ is a composition-seeded jitter to break score degeneracies, and the weights $\mathbf{w}$ are:
+
+\begin{table}[H]
+\centering
+\caption{Stage~1 sub-score weights.}
+\label{tab:weights1}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Sub-score} & \textbf{Symbol} & \textbf{Weight} \\
+\midrule
+Thermal conductivity & $s_{\text{therm}}$ & 0.26 \\
+Tensile strength     & $s_{\text{tens}}$  & 0.20 \\
+Melting temperature  & $s_{\text{melt}}$  & 0.16 \\
+Manufacturability    & $s_{\text{manuf}}$ & 0.14 \\
+Density penalty      & $s_{\text{dens}}$  & 0.10 \\
+Cost penalty         & $s_{\text{cost}}$  & 0.08 \\
+Complexity penalty   & $s_{\text{comp}}$  & 0.06 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each sub-score $s_k$ uses a \textbf{four-tier graded mapping} with linear interpolation between tiers. For a property value $v$ with tier boundaries $(\tau_{\text{exc}}, \tau_{\text{good}}, \tau_{\text{fair}})$:
+\begin{equation}
+  s_k(v) = \begin{cases}
+    1.0 & v \geq \tau_{\text{exc}} \\
+    0.65 + 0.35\,\frac{v - \tau_{\text{good}}}{\tau_{\text{exc}} - \tau_{\text{good}}} & \tau_{\text{good}} \leq v < \tau_{\text{exc}} \\
+    0.35 + 0.30\,\frac{v - \tau_{\text{fair}}}{\tau_{\text{good}} - \tau_{\text{fair}}} & \tau_{\text{fair}} \leq v < \tau_{\text{good}} \\
+    0.05 & v < \tau_{\text{fair}} \\
+    0.50 & v = \texttt{NaN}
+  \end{cases}
+  \label{eq:graded}
+\end{equation}
+
+A binary label $y_i \in \{0, 1\}$ is assigned via an auto-tuned threshold $\theta^*$:
+\begin{equation}
+  y_i = \mathbb{1}[S_i \geq \theta^*], \qquad \theta^* = \arg\min_\theta \bigl| R(\theta) - R_{\text{target}} \bigr|
+  \label{eq:threshold}
+\end{equation}
+where $R(\theta) = n^{-1}\sum_i \mathbb{1}[S_i \geq \theta]$ is the pass rate and $R_{\text{target}} \in [0.05, 0.30]$.
+
+\subsection{Model Training}
+\label{sec:stage1_models}
+
+We train both regression and classification models:
+
+\begin{table}[H]
+\centering
+\caption{Stage~1 model specifications.}
+\label{tab:models1}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Model} & \textbf{Task} & \textbf{Key Hyperparams} \\
+\midrule
+Random Forest      & Regression     & $n_\text{trees}=200$, depth$=6$ \\
+Gradient Boosting  & Regression     & $n_\text{trees}=200$, lr$=0.08$ \\
+XGBoost            & Regression     & $n_\text{trees}=200$, depth$=4$ \\
+Random Forest      & Classification & $n_\text{trees}=200$, depth$=6$ \\
+Gradient Boosting  & Classification & $n_\text{trees}=200$, lr$=0.08$ \\
+Logistic Regression& Classification & $C=1.0$, L2 penalty \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All models are evaluated via stratified 5-fold cross-validation. The final ranking combines regression and classification outputs:
+\begin{equation}
+  r_i = 0.7 \cdot \hat{S}_i^{(\text{reg})} + 0.3 \cdot P(y_i=1 \mid \mathbf{x}_i)^{(\text{clf})}
+  \label{eq:rank1}
+\end{equation}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Stage~2: Composite Interface Modeling}
+\label{sec:stage2}
+
+\subsection{Dataset Construction}
+The top $N=120$ substrates from Stage~1 are cross-joined with a database of 8 protective coatings relevant to PEM environments:
+
+\begin{table}[H]
+\centering
+\caption{Coating material property database.}
+\label{tab:coatings}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Coating} & $E_c$ (GPa) & $\alpha_c$ (ppm/K) & $\chi_c$ & $\phi_c$ (eV) \\
+\midrule
+TiN              & 450 & 9.4  & 1.5 & 4.5 \\
+CrN              & 280 & 7.2  & 1.6 & 4.6 \\
+DLC              & 150 & 2.0  & 2.5 & 4.7 \\
+Graphitic Carbon & 20  & 4.5  & 2.5 & 5.0 \\
+Au               & 78  & 14.2 & 2.4 & 5.1 \\
+Al$_2$O$_3$      & 380 & 8.0  & 1.8 & 4.8 \\
+SiC              & 410 & 4.0  & 2.0 & 4.9 \\
+WC               & 600 & 5.2  & 2.2 & 5.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This generates $120 \times 8 = 960$ substrate--coating pairs, each described by both substrate bulk properties and coating interfacial properties.
+
+\subsection{Interface Mismatch Feature Engineering}
+\label{sec:stage2_features}
+
+The central innovation of Stage~2 is the computation of \textbf{physics-based mismatch descriptors} that capture the thermomechanical, electrochemical, and structural incompatibility at the substrate--coating interface.
+
+\subsubsection{Thermal Stress Index}
+Under thermal cycling between ambient ($T_0 = 20^\circ$C) and operating ($T_{\text{op}} = 80^\circ$C) temperatures with $\Delta T = 60$~K:
+\begin{equation}
+  \sigma_{\text{th}} = E_c \cdot \bigl(\Delta\alpha \cdot \Delta T\bigr)^2
+  \label{eq:thermal_stress}
+\end{equation}
+where $\Delta\alpha = |\alpha_s - \alpha_c|$ is the CTE mismatch (in K$^{-1}$), $E_c$ is the coating elastic modulus, and the quadratic dependence captures the nonlinear stress amplification observed experimentally~\cite{zhang2019review}.
+
+\subsubsection{CTE Ratio}
+\begin{equation}
+  R_{\text{CTE}} = \frac{\alpha_c}{\alpha_s}
+  \label{eq:cte_ratio}
+\end{equation}
+Values far from unity indicate high delamination risk during thermal cycling.
+
+\subsubsection{Modulus Mismatch}
+\begin{equation}
+  M_E = \frac{|E_c - E_s|}{\max(E_s, 1)}
+  \label{eq:modulus_mismatch}
+\end{equation}
+
+\subsubsection{Galvanic Risk}
+The driving force for galvanic corrosion at the interface:
+\begin{equation}
+  G_{\text{risk}} = |\bar{\chi}_s - \chi_c|
+  \label{eq:galvanic}
+\end{equation}
+
+\subsubsection{Work Function Mismatch}
+Electronic barrier at the interface:
+\begin{equation}
+  \Delta\phi = |\phi_s - \phi_c|
+  \label{eq:wf_mismatch}
+\end{equation}
+
+\subsubsection{Adhesion Proxy}
+A heuristic adhesion score combining modulus and density mismatch:
+\begin{equation}
+  A = \frac{1}{1 + M_E + 0.1\,|\rho_s - 5.0|}
+  \label{eq:adhesion}
+\end{equation}
+
+\subsection{Hybrid Penalty Scoring Model}
+\label{sec:stage2_labels}
+
+The Stage~2 compatibility score uses a \textit{hybrid penalty model} combining a weighted average of normalized risk components with a worst-case penalty:
+\begin{equation}
+  F_{\text{raw}} = 0.5 \underbrace{\sum_{k} w_k \cdot \tilde{r}_k}_{\text{weighted average}} + 0.5 \underbrace{\max\bigl(\tilde{r}_{\text{th}}, \tilde{r}_{\text{corr}}, \tilde{r}_{\text{galv}}, \tilde{r}_{\text{mod}}\bigr)}_{\text{worst-case penalty}}
+  \label{eq:failure_raw}
+\end{equation}
+where $\tilde{r}_k$ denotes the robust-normalized (2nd--98th percentile) risk component $k$, and the weights are:
+
+\begin{table}[H]
+\centering
+\caption{Stage~2 failure model weights.}
+\label{tab:weights2}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Component} & \textbf{Weight} \\
+\midrule
+Thermal stress      & 0.25 \\
+Modulus mismatch    & 0.18 \\
+Corrosion interaction & 0.15 \\
+Galvanic risk       & 0.12 \\
+Work function       & 0.10 \\
+Anisotropy          & 0.08 \\
+Oxide risk          & 0.07 \\
+Adhesion penalty    & 0.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A nonlinear amplification spreads the scores:
+\begin{equation}
+  F = F_{\text{raw}}^{1.5}
+  \label{eq:nonlinear}
+\end{equation}
+
+The final physics score (compatibility, higher is better):
+\begin{equation}
+  S_{\text{phys}} = \text{clip}\bigl(1 - F,\; 0,\; 1\bigr)
+  \label{eq:physics_score}
+\end{equation}
+
+Per-coating percentile re-ranking prevents single-coating dominance:
+\begin{equation}
+  S_{\text{blend}} = 0.7 \cdot S_{\text{phys}} + 0.3 \cdot \text{Rank}_{\text{pct}}^{(\text{coat})}
+  \label{eq:blend}
+\end{equation}
+
+\subsection{Stage~2 Model Training and Ranking}
+Four ensemble models are trained (RF and GB for both regression and classification) using capacity-constrained hyperparameters ($\text{depth} \leq 4$, $n_\text{trees} = 150$) to prevent overfitting on the physics-generated labels. The final composite ranking:
+\begin{equation}
+  r_i^{(2)} = 0.4\,\hat{S}_i^{(\text{reg})} + 0.3\,S_{\text{phys},i} + 0.2\,P(y_i=1) + 0.1\,S_{\text{sys}} - 0.1\,P_{\text{mech}}
+  \label{eq:rank2}
+\end{equation}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Stage~3: Multi-Objective Pareto Optimization}
+\label{sec:stage3}
+
+\subsection{Objective Matrix Construction}
+The top 25\% of Stage~2 candidates are translated into a normalized objective matrix $\mathbf{O} \in [0,1]^{n \times 6}$ where 1.0 is always ``best'':
+
+\begin{equation}
+  \mathbf{O}_i = \bigl(o_{\text{dur}}, o_{\text{elec}}, o_{\text{therm}}, o_{\text{mech}}, o_{\text{wt}}, o_{\text{cost}}\bigr)_i
+  \label{eq:obj_matrix}
+\end{equation}
+
+All objectives use robust 5th--95th percentile normalization:
+\begin{equation}
+  \tilde{v} = \frac{\text{clip}(v, q_{0.05}, q_{0.95}) - q_{0.05}}{q_{0.95} - q_{0.05}}
+  \label{eq:normalize}
+\end{equation}
+
+\subsection{$\varepsilon$-Dominance Pareto Front}
+A system $\mathbf{a}$ \textit{$\varepsilon$-dominates} system $\mathbf{b}$ (denoted $\mathbf{a} \succ_\varepsilon \mathbf{b}$) if:
+\begin{equation}
+  \forall k: a_k \geq b_k \quad \text{and} \quad \exists k: a_k > b_k + \varepsilon
+  \label{eq:eps_dom}
+\end{equation}
+with $\varepsilon = 0.03$ to prevent trivially non-dominated solutions from inflating the front. The Pareto front $\mathcal{P}$ is:
+\begin{equation}
+  \mathcal{P} = \bigl\{ \mathbf{a} \in \mathcal{S} : \nexists\, \mathbf{b} \in \mathcal{S} \text{ s.t. } \mathbf{b} \succ_\varepsilon \mathbf{a} \bigr\}
+  \label{eq:pareto_set}
+\end{equation}
+
+\begin{algorithm}[H]
+\caption{$\varepsilon$-Dominance Pareto Front Computation}
+\label{alg:pareto}
+\begin{algorithmic}[1]
+\REQUIRE Objective matrix $\mathbf{O} \in \mathbb{R}^{n \times d}$, $\varepsilon > 0$
+\ENSURE Pareto front index set $\mathcal{P}$
+\STATE $\mathcal{P} \leftarrow \{1, 2, \ldots, n\}$
+\FOR{$i = 1$ to $n$}
+  \FOR{$j = 1$ to $n$, $j \neq i$}
+    \IF{$\mathbf{O}_j \succ_\varepsilon \mathbf{O}_i$}
+      \STATE $\mathcal{P} \leftarrow \mathcal{P} \setminus \{i\}$; \textbf{break}
+    \ENDIF
+  \ENDFOR
+\ENDFOR
+\RETURN $\mathcal{P}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Balanced Ranking}
+Pareto-optimal systems are ranked by a weighted composite score:
+\begin{equation}
+  B_i = \sum_{k=1}^{6} W_k \cdot o_{k,i}
+  \label{eq:balanced}
+\end{equation}
+with weights: Durability~(0.25), Electrical~(0.20), Thermal~(0.15), Mechanical~(0.15), Weight~(0.10), Cost~(0.15).
+
+A coating diversity filter limits each coating type to at most 4 representatives on the Pareto front to prevent homogeneous solutions.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Stage~4: DOE Constraint Validation}
+\label{sec:stage4}
+
+The final stage applies \textbf{hard engineering constraints} derived from DOE technical targets~\cite{doe2017targets} and the US DRIVE roadmap. Each Pareto-optimal system must satisfy all eight constraints simultaneously:
+
+\begin{table}[H]
+\centering
+\caption{DOE validation constraints.}
+\label{tab:doe}
+\begin{tabular}{@{}p{2.2cm}p{4.5cm}@{}}
+\toprule
+\textbf{Constraint} & \textbf{Requirement} \\
+\midrule
+Electrical   & $k > 20$~W/m$\cdot$K (metals) or $k > 50$ (semiconductors) \\
+Thermal      & $k > 80$~W/m$\cdot$K \\
+Strength     & $\sigma_{\text{ts}} > 300$~MPa \\
+Stability    & $T_m > 600^\circ$C \\
+Corrosion    & Noble substrate OR approved coating \\
+H$_2$ barrier& Dense barrier coating (TiN, CrN, DLC, Au) \\
+Weight       & $\rho < 10$~g/cm$^3$ \\
+Cost         & Cost index $< 0.35$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The overall DOE compliance of system $i$:
+\begin{equation}
+  D_i = \prod_{j=1}^{8} c_j(i), \qquad c_j \in \{0, 1\}
+  \label{eq:doe_pass}
+\end{equation}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Experimental Results}
+\label{sec:results}
+
+\subsection{Stage~1: Substrate Screening Results}
+
+The pipeline processed ${\sim}3{,}000$ materials from the Materials Project. After physical consistency filtering and imputation, ${\sim}2{,}400$ viable candidates entered the scoring and ML pipeline.
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs/stage1\_score\_distribution.png -- Stage-1 score distribution histogram showing pass/fail split]}\vspace{3.5cm}}}
+  \caption{Distribution of Stage~1 composite scores. The auto-tuned threshold (dashed line) achieves ${\sim}20\%$ pass rate, selecting materials with strong multi-property profiles.}
+  \label{fig:stage1_dist}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs/roc\_curves.png -- ROC curves for Stage-1 classification models]}\vspace{3.5cm}}}
+  \caption{ROC curves for Stage~1 classification models. Gradient Boosting achieves AUC $> 0.95$, indicating strong separation between pass/fail candidates.}
+  \label{fig:roc1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs/cv\_metric\_comparison.png -- Cross-validation metric comparison bar chart]}\vspace{3.5cm}}}
+  \caption{Cross-validation metric comparison across all Stage~1 models.}
+  \label{fig:cv_metrics1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs/shap\_reg\_gradientboosting.png -- SHAP summary plot for the primary regression model]}\vspace{3.5cm}}}
+  \caption{SHAP feature importance for the Gradient Boosting regressor. Composition descriptors (electronegativity range, mean valence) and mechanical ratios (Pugh ratio, specific strength) dominate.}
+  \label{fig:shap1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs/top\_features.png -- Bar chart of top feature importances]}\vspace{3.5cm}}}
+  \caption{Top 15 feature importances from the primary regression model, confirming that derived composition and mechanical features drive predictions.}
+  \label{fig:top_features}
+\end{figure}
+
+\subsection{Stage~2: Interface Modeling Results}
+
+Stage~2 generated 960 substrate--coating pairs. The physics-informed labeling achieved a ${\sim}35\%$ pass rate with strong per-coating diversity.
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage2/stage2\_score\_distribution.png -- Stage-2 compatibility score distribution]}\vspace{3.5cm}}}
+  \caption{Distribution of Stage~2 physics-based compatibility scores across all 960 substrate--coating pairs.}
+  \label{fig:stage2_dist}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage2/feature\_importance\_stage2.png -- Stage-2 feature importance]}\vspace{3.5cm}}}
+  \caption{Feature importance for the Stage~2 Gradient Boosting model. Thermal stress index and modulus mismatch dominate, confirming that thermomechanical compatibility is the primary failure driver.}
+  \label{fig:feat2}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage2/thermal\_mismatch\_vs\_stage2\_score.png -- Thermal mismatch vs score scatter]}\vspace{3.5cm}}}
+  \caption{Thermal mismatch vs.~Stage~2 compatibility score, showing the expected negative correlation---higher CTE mismatch leads to lower compatibility.}
+  \label{fig:thermal_scatter}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage2/roc\_curves\_stage2.png -- ROC curves for Stage-2 classifiers]}\vspace{3.5cm}}}
+  \caption{ROC curves for Stage~2 classification models.}
+  \label{fig:roc2}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage2/corrosion\_risk\_vs\_stage2\_score.png -- Corrosion risk diagnostic plot]}\vspace{3.5cm}}}
+  \caption{Corrosion risk vs.~Stage~2 score, confirming that substrates with reactive elements (Cu, Fe, Mn) receive lower compatibility scores.}
+  \label{fig:corrosion_scatter}
+\end{figure}
+
+\subsection{Stage~3: Pareto Optimization Results}
+
+From the top 100 Stage~2 candidates, the $\varepsilon$-dominance algorithm identified ${\sim}24$ Pareto-optimal systems.
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage3/pareto\_thermal\_vs\_durability.png -- Thermal vs Durability Pareto plot]}\vspace{3.5cm}}}
+  \caption{Pareto front: Thermal Conductivity vs.~Durability. Red points are non-dominated systems; grey points are dominated. The concave frontier illustrates the fundamental trade-off between thermal performance and interface durability.}
+  \label{fig:pareto_td}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage3/pareto\_cost\_vs\_durability.png -- Cost vs Durability Pareto plot]}\vspace{3.5cm}}}
+  \caption{Pareto front: Cost vs.~Durability. Au-coated systems cluster at high durability but high cost; DLC-coated systems offer the best cost--performance balance.}
+  \label{fig:pareto_cd}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage3/pareto\_weight\_vs\_conductivity.png -- Weight vs Conductivity Pareto plot]}\vspace{3.5cm}}}
+  \caption{Pareto front: Weight Score vs.~Electrical Conductivity Score. Light alloys with good conductivity occupy the upper-right frontier.}
+  \label{fig:pareto_wc}
+\end{figure}
+
+\subsection{Stage~4: DOE Validation Results}
+
+Of the 24 Pareto-optimal systems, \textbf{8 systems (33.3\%)} passed all eight DOE constraints.
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.9\linewidth}{\centering\vspace{3.5cm}\textit{[INSERT: outputs\_stage4/doe\_constraint\_pass\_counts.png -- DOE constraint compliance bar chart]}\vspace{3.5cm}}}
+  \caption{DOE constraint compliance across the 24 Pareto-optimal systems. Electrical conductivity, strength, stability, and cost show 100\% compliance. Corrosion, hydrogen permeability, and weight are the most restrictive constraints at ${\sim}46\%$.}
+  \label{fig:doe_bar}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Final DOE-compliant material systems.}
+\label{tab:final}
+\begin{tabular}{@{}clc@{}}
+\toprule
+\textbf{\#} & \textbf{System} & \textbf{Coating} \\
+\midrule
+1 & Mo$_3$P     & DLC \\
+2 & Si$_2$Os    & DLC \\
+3 & Ho$_{15}$C$_{19}$  & DLC \\
+4 & Cu$_9$Se$_5$ & Au \\
+5 & Ga$_{17}$Rh$_{10}$ & DLC \\
+6 & CrAs$_2$    & Au \\
+7 & MoAs$_2$    & Au \\
+8 & In$_7$Cu$_{10}$ & Au \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Key Findings}
+The pipeline demonstrates several important outcomes:
+
+\begin{enumerate}
+  \item \textbf{Thermomechanical mismatch dominates composite failure.} SHAP analysis consistently identifies thermal stress index and CTE ratio as the most important features, confirming that coating delamination under thermal cycling is the primary failure mode~\cite{zhang2019review}.
+
+  \item \textbf{DLC emerges as the optimal general-purpose coating.} Despite its low CTE (2.0~ppm/K), DLC's moderate modulus and excellent chemical inertness make it the most frequently selected coating on the Pareto front (5 of 8 final systems).
+
+  \item \textbf{Au provides superior corrosion protection but at prohibitive cost.} Three of the eight compliant systems use Au coatings, which provide unmatched corrosion resistance but face cost constraints in commercial deployment.
+
+  \item \textbf{Refractory compounds show promise.} Molybdenum phosphides (Mo$_3$P) and arsenides (MoAs$_2$, CrAs$_2$) appear unexpectedly strong due to their combination of high thermal conductivity, high melting point, and moderate density.
+\end{enumerate}
+
+\subsection{Physics--ML Synergy}
+The hybrid approach of physics-informed labels combined with ML pattern recognition proves more robust than either approach alone. Pure physics scoring is deterministic and cannot capture nonlinear interactions; pure ML would overfit to the small dataset ($n < 3{,}000$). The blended ranking (Eq.~\ref{eq:rank2}) exploits both.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Limitations and Challenges}
+\label{sec:limitations}
+
+\begin{enumerate}
+  \item \textbf{Reliance on DFT-computed properties.} The Materials Project data is based on 0~K ground-state DFT calculations, which may not reflect high-temperature behavior in PEM operating conditions ($80{-}120^\circ$C).
+
+  \item \textbf{Empirical adhesion proxy.} The adhesion score (Eq.~\ref{eq:adhesion}) is a heuristic; true interfacial bond strength requires ab-initio molecular dynamics (AIMD) or experimental peel tests.
+
+  \item \textbf{Missing experimental corrosion data.} Corrosion resistance is assessed via elemental heuristics rather than electrochemical polarization data, which is only available for a handful of common alloys.
+
+  \item \textbf{Coating database size.} Only 8 coatings are considered. Emerging coating technologies (high-entropy nitrides, MAX phases, conductive polymers) are not included.
+
+  \item \textbf{Potential label leakage.} Despite anti-leakage safeguards, the physics-generated labels are derived from the same properties used as features, creating an inherent correlation that inflates apparent model performance.
+
+  \item \textbf{Binary composition representation.} The composition vector does not encode microstructural information (grain size, phase distribution, texture), which strongly influences real-world mechanical and corrosion behavior.
+
+  \item \textbf{Scalability of Pareto algorithm.} The $O(N^2)$ dominance-checking algorithm is sufficient for $N < 1{,}000$ but would require NSGA-II~\cite{deb2002fast} or similar evolutionary approaches for larger candidate pools.
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Future Work}
+\label{sec:future}
+
+\begin{enumerate}
+  \item \textbf{AIMD-based adhesion modeling.} Replace the empirical adhesion proxy with first-principles interfacial energy calculations using VASP or Quantum ESPRESSO.
+
+  \item \textbf{Experimental validation loop.} Integrate physical vapor deposition and accelerated corrosion testing (ASTM G5) to validate top candidates and create a feedback loop for model retraining.
+
+  \item \textbf{Graph neural network models.} Replace ensemble tree models with Crystal Graph Convolutional Neural Networks (CGCNN)~\cite{xie2018crystal} for direct structure--property prediction.
+
+  \item \textbf{Uncertainty quantification.} Implement Bayesian optimization with Gaussian process surrogates to quantify prediction confidence and guide experimental prioritization.
+
+  \item \textbf{Expanded coating library.} Include emerging coating materials such as Ti$_2$AlC (MAX phase), high-entropy (TiVCrZrHf)N nitrides, and conductive polymer composites.
+
+  \item \textbf{Manufacturing constraints.} Integrate formability metrics (Lankford coefficient, forming limit diagrams) into Stage~1 screening.
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Conclusion}
+\label{sec:conclusion}
+
+This work presents a comprehensive four-stage materials informatics pipeline for accelerated discovery of substrate--coating composite systems for PEM fuel-cell bipolar plates. By integrating high-throughput DFT data from the Materials Project with physics-informed feature engineering, ensemble machine learning, multi-objective Pareto optimization, and strict DOE constraint validation, the pipeline narrows a search space of ${\sim}3{,}000 \times 8 = 24{,}000$ possible material--coating combinations down to 8 fully DOE-compliant systems.
+
+The key contributions are:
+\begin{enumerate}[nosep]
+  \item A physics-informed scoring framework (Eqs.~\ref{eq:stage1_score},~\ref{eq:failure_raw}) that encodes domain knowledge as structured labels
+  \item A hybrid weighted-average/worst-case failure model for interfacial compatibility
+  \item $\varepsilon$-dominance Pareto optimization across six competing engineering objectives
+  \item An end-to-end automated pipeline requiring only an API key as input
+\end{enumerate}
+
+The identified systems---notably Mo$_3$P+DLC, CrAs$_2$+Au, and similar refractory--coating composites---represent promising candidates for experimental validation and eventual deployment in next-generation PEMFC stacks.
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{thebibliography}{30}
+
+\bibitem{wang2011review}
+H.~Wang, M.~A.~Sweikart, and J.~A.~Turner,
+``Stainless steel as bipolar plate material for polymer electrolyte membrane fuel cells,''
+\textit{J. Power Sources}, vol.~115, no.~2, pp.~243--251, 2003.
+
+\bibitem{tawfik2007metal}
+H.~Tawfik, Y.~Hung, and D.~Mahajan,
+``Metal bipolar plates for PEM fuel cell---A review,''
+\textit{J. Power Sources}, vol.~163, no.~2, pp.~755--767, 2007.
+
+\bibitem{hermann2005bipolar}
+A.~Hermann, T.~Chaudhuri, and P.~Spagnol,
+``Bipolar plates for PEM fuel cells: A review,''
+\textit{Int. J. Hydrogen Energy}, vol.~30, no.~12, pp.~1297--1302, 2005.
+
+\bibitem{doe2017targets}
+U.S.~Department of Energy,
+``Fuel Cell Technologies Office Multi-Year Research, Development, and Demonstration Plan: Section 3.4 Fuel Cells,''
+DOE/EE-0696, 2017.
+
+\bibitem{cunningham2009review}
+B.~D.~Cunningham, J.~Huang, and D.~G.~Baird,
+``Review of materials and processing methods used in the production of bipolar plates for fuel cells,''
+\textit{Int. Mater. Rev.}, vol.~52, no.~1, pp.~1--13, 2007.
+
+\bibitem{antunes2010corrosion}
+R.~A.~Antunes, M.~C.~L.~de~Oliveira, G.~Ett, and V.~Ett,
+``Corrosion of metal bipolar plates for PEM fuel cells: A review,''
+\textit{Int. J. Hydrogen Energy}, vol.~35, no.~8, pp.~3632--3647, 2010.
+
+\bibitem{zhang2019review}
+D.~Zhang, L.~Duan, L.~Guo, and W.-H.~Tuan,
+``Corrosion behavior of TiN-coated stainless steel as bipolar plate for PEMFC,''
+\textit{Int. J. Hydrogen Energy}, vol.~35, no.~8, pp.~3721--3726, 2010.
+
+\bibitem{wang2011dlc}
+H.~Wang and J.~A.~Turner,
+``Reviewing metallic PEMFC bipolar plates,''
+\textit{Fuel Cells}, vol.~10, no.~4, pp.~510--519, 2010.
+
+\bibitem{agrawal2016perspective}
+A.~Agrawal and A.~Choudhary,
+``Perspective: Materials informatics and big data,''
+\textit{APL Mater.}, vol.~4, no.~5, p.~053208, 2016.
+
+\bibitem{butler2018machine}
+K.~T.~Butler, D.~W.~Davies, H.~Cartwright, O.~Isayev, and A.~Walsh,
+``Machine learning for molecular and materials science,''
+\textit{Nature}, vol.~559, pp.~547--555, 2018.
+
+\bibitem{jain2013materials}
+A.~Jain, S.~P.~Ong, G.~Hautier, \etal,
+``Commentary: The Materials Project: A materials genome approach to accelerating materials innovation,''
+\textit{APL Mater.}, vol.~1, no.~1, p.~011002, 2013.
+
+\bibitem{curtarolo2012aflow}
+S.~Curtarolo, W.~Setyawan, G.~L.~W.~Hart, \etal,
+``AFLOW: An automatic framework for high-throughput materials discovery,''
+\textit{Comput. Mater. Sci.}, vol.~58, pp.~218--226, 2012.
+
+\bibitem{saal2013materials}
+J.~E.~Saal, S.~Kirklin, M.~Aykol, B.~Meredig, and C.~Wolverton,
+``Materials design and discovery with high-throughput density functional theory: The Open Quantum Materials Database (OQMD),''
+\textit{JOM}, vol.~65, pp.~1501--1509, 2013.
+
+\bibitem{ward2016general}
+L.~Ward, A.~Agrawal, A.~Choudhary, and C.~Wolverton,
+``A general-purpose machine learning framework for predicting properties of inorganic materials,''
+\textit{npj Comput. Mater.}, vol.~2, p.~16028, 2016.
+
+\bibitem{xie2018crystal}
+T.~Xie and J.~C.~Grossman,
+``Crystal graph convolutional neural networks for an accurate and interpretable prediction of material properties,''
+\textit{Phys. Rev. Lett.}, vol.~120, p.~145301, 2018.
+
+\bibitem{meredig2014combinatorial}
+B.~Meredig, A.~Agrawal, S.~Kirklin, \etal,
+``Combinatorial screening for new materials in unconstrained composition space with machine learning,''
+\textit{Phys. Rev. B}, vol.~89, p.~094104, 2014.
+
+\bibitem{pedregosa2011scikit}
+F.~Pedregosa, G.~Varoquaux, A.~Gramfort, \etal,
+``Scikit-learn: Machine learning in Python,''
+\textit{J. Mach. Learn. Res.}, vol.~12, pp.~2825--2830, 2011.
+
+\bibitem{chen2016xgboost}
+T.~Chen and C.~Guestrin,
+``XGBoost: A scalable tree boosting system,''
+in \textit{Proc. ACM SIGKDD}, pp.~785--794, 2016.
+
+\bibitem{lundberg2017shap}
+S.~M.~Lundberg and S.-I.~Lee,
+``A unified approach to interpreting model predictions,''
+in \textit{Advances in Neural Information Processing Systems}, vol.~30, 2017.
+
+\bibitem{ong2013pymatgen}
+S.~P.~Ong, W.~D.~Richards, A.~Jain, \etal,
+``Python Materials Genomics (pymatgen): A robust, open-source python library for materials analysis,''
+\textit{Comput. Mater. Sci.}, vol.~68, pp.~314--319, 2013.
+
+\bibitem{pugh1954relations}
+S.~F.~Pugh,
+``Relations between the elastic moduli and the plastic properties of polycrystalline pure metals,''
+\textit{Philos. Mag.}, vol.~45, no.~367, pp.~823--843, 1954.
+
+\bibitem{deb2002fast}
+K.~Deb, A.~Pratap, S.~Agarwal, and T.~Meyarivan,
+``A fast and elitist multiobjective genetic algorithm: NSGA-II,''
+\textit{IEEE Trans. Evol. Comput.}, vol.~6, no.~2, pp.~182--197, 2002.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,107 @@
+2026-03-24 01:56:22,664 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:22,664 | INFO     | pipeline | STEP 1 / 6  ▸  Data Collection
+2026-03-24 01:56:22,664 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:22,664 | INFO     | data_collection | Loading cached dataset...
+2026-03-24 01:56:22,673 | INFO     | pipeline | Collected 2359 materials from data sources.
+2026-03-24 01:56:22,673 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:22,673 | INFO     | pipeline | STEP 2 / 6  ▸  Label Generation
+2026-03-24 01:56:22,673 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:22,673 | INFO     | label_generation | Generating Stage 1 labels for 2359 materials…
+2026-03-24 01:56:22,701 | INFO     | label_generation | auto-threshold: pass_rate=18.2%  threshold=0.7200
+2026-03-24 01:56:22,701 | INFO     | label_generation | === Stage 1 Scoring Summary ===
+2026-03-24 01:56:22,701 | INFO     | label_generation |   score_thermal         mean=0.738  min=0.050  max=1.000  neutral(0.5)=0
+2026-03-24 01:56:22,702 | INFO     | label_generation |   score_tensile         mean=0.688  min=0.050  max=1.000  neutral(0.5)=0
+2026-03-24 01:56:22,702 | INFO     | label_generation |   score_melt            mean=0.496  min=0.050  max=1.000  neutral(0.5)=208
+2026-03-24 01:56:22,702 | INFO     | label_generation |   score_manuf           mean=0.500  min=0.500  max=0.500  neutral(0.5)=2359
+2026-03-24 01:56:22,702 | INFO     | label_generation |   score_density         mean=0.604  min=0.050  max=1.000  neutral(0.5)=1506
+2026-03-24 01:56:22,702 | INFO     | label_generation |   score_cost            mean=0.500  min=0.500  max=0.500  neutral(0.5)=2359
+2026-03-24 01:56:22,702 | INFO     | label_generation |   score_complexity      mean=0.500  min=0.500  max=0.500  neutral(0.5)=2359
+2026-03-24 01:56:22,703 | INFO     | label_generation |   stage1_score        mean=0.609  median=0.633  std=0.120  min=0.266  max=0.826
+2026-03-24 01:56:22,703 | INFO     | label_generation |   PASS=430  FAIL=1929  pass_rate=18.2%  threshold=0.7200
+2026-03-24 01:56:22,703 | INFO     | pipeline | Labels: 2359 total | 430 pass (18.2%) | 1929 fail
+2026-03-24 01:56:22,756 | INFO     | pipeline | Saved labelled data → outputs/data_labelled.csv
+2026-03-24 01:56:22,757 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:22,757 | INFO     | pipeline | STEP 3 / 6  ▸  Feature Engineering
+2026-03-24 01:56:22,757 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:22,757 | INFO     | feature_engineering | Engineering features for 2359 materials…
+2026-03-24 01:56:22,826 | WARNING  | feature_engineering | Removing leakage columns: ['tensile_strength', 'melting_temperature', 'yield_strength', 'thermal_conductivity']
+2026-03-24 01:56:22,840 | INFO     | feature_engineering | Feature matrix shape: (2359, 60)
+2026-03-24 01:56:22,841 | INFO     | pipeline | Feature matrix: 2359 × 60 | class balance: 18.2% PASS
+2026-03-24 01:56:22,910 | INFO     | pipeline | Saved features → outputs/features.csv
+2026-03-24 01:56:22,910 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:22,910 | INFO     | pipeline | STEP 4 / 6  ▸  Model Training
+2026-03-24 01:56:22,910 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:22,910 | INFO     | model_training | train_models: 2359 samples × 60 features | pos=430 neg=1929 (18.2% positive)
+2026-03-24 01:56:22,911 | INFO     | model_training | Training Reg_RandomForest                    …
+2026-03-24 01:56:24,896 | INFO     | model_training |   CV – RMSE=0.0822  R²=0.5302  MAE=0.0647
+2026-03-24 01:56:25,189 | INFO     | model_training | Training Reg_GradientBoosting                …
+2026-03-24 01:56:26,687 | INFO     | model_training |   CV – RMSE=0.0766  R²=0.5910  MAE=0.0581
+2026-03-24 01:56:27,033 | INFO     | model_training | Training Clf_RandomForest                    …
+2026-03-24 01:56:28,510 | INFO     | model_training |   CV – Acc=0.827  F1=0.520  AUC=0.800
+2026-03-24 01:56:28,862 | INFO     | model_training | Training Clf_GradientBoosting                …
+2026-03-24 01:56:29,188 | INFO     | model_training |   CV – Acc=0.797  F1=0.503  AUC=0.809
+2026-03-24 01:56:30,874 | INFO     | model_training | Training Clf_LogisticRegression              …
+2026-03-24 01:56:31,051 | INFO     | model_training |   CV – Acc=0.706  F1=0.444  AUC=0.766
+2026-03-24 01:56:31,093 | INFO     | pipeline | Saved model → outputs/model_Reg_RandomForest.joblib
+2026-03-24 01:56:31,115 | INFO     | pipeline | Saved model → outputs/model_Reg_GradientBoosting.joblib
+2026-03-24 01:56:31,155 | INFO     | pipeline | Saved model → outputs/model_Clf_RandomForest.joblib
+2026-03-24 01:56:31,174 | INFO     | pipeline | Saved model → outputs/model_Clf_GradientBoosting.joblib
+2026-03-24 01:56:31,175 | INFO     | pipeline | Saved model → outputs/model_Clf_LogisticRegression.joblib
+2026-03-24 01:56:31,175 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:31,175 | INFO     | pipeline | STEP 5 / 6  ▸  Evaluation & SHAP
+2026-03-24 01:56:31,175 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:31,176 | INFO     | evaluation | CV metrics summary prepared (5 models).
+2026-03-24 01:56:31,235 | INFO     | evaluation | 
+Clf_RandomForest – Full-Data Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.90      0.91      0.90      1929
+           1       0.57      0.56      0.57       430
+
+    accuracy                           0.84      2359
+   macro avg       0.74      0.73      0.74      2359
+weighted avg       0.84      0.84      0.84      2359
+
+2026-03-24 01:56:31,264 | INFO     | evaluation | 
+Clf_GradientBoosting – Full-Data Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.97      0.90      0.94      1929
+           1       0.67      0.90      0.77       430
+
+    accuracy                           0.90      2359
+   macro avg       0.82      0.90      0.85      2359
+weighted avg       0.92      0.90      0.91      2359
+
+2026-03-24 01:56:31,273 | INFO     | evaluation | 
+Clf_LogisticRegression – Full-Data Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.90      0.72      0.80      1929
+           1       0.34      0.65      0.45       430
+
+    accuracy                           0.71      2359
+   macro avg       0.62      0.69      0.62      2359
+weighted avg       0.80      0.71      0.74      2359
+
+2026-03-24 01:56:31,474 | INFO     | evaluation | Saved ROC curves → outputs/roc_curves.png
+2026-03-24 01:56:31,633 | INFO     | evaluation | Saved CV comparison → outputs/cv_metric_comparison.png
+2026-03-24 01:56:31,812 | INFO     | evaluation | Saved score distribution → outputs/stage1_score_distribution.png
+2026-03-24 01:56:31,876 | INFO     | evaluation | Saved feature importance → outputs/feature_importance_Reg_RandomForest.csv
+2026-03-24 01:56:31,879 | INFO     | evaluation | Saved feature importance → outputs/feature_importance_Reg_GradientBoosting.csv
+2026-03-24 01:56:31,967 | INFO     | evaluation | Saved feature importance → outputs/feature_importance_Clf_RandomForest.csv
+2026-03-24 01:56:31,970 | INFO     | evaluation | Saved feature importance → outputs/feature_importance_Clf_GradientBoosting.csv
+2026-03-24 01:56:31,971 | INFO     | evaluation | Saved feature importance → outputs/feature_importance_Clf_LogisticRegression.csv
+2026-03-24 01:56:32,460 | INFO     | evaluation | Saved SHAP plot → outputs/shap_reg_gradientboosting.png
+2026-03-24 01:56:32,461 | INFO     | evaluation | Saved SHAP importance → outputs/shap_importance.csv
+2026-03-24 01:56:32,581 | INFO     | pipeline | Saved CV metrics → outputs/cv_metrics.csv
+2026-03-24 01:56:32,581 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:32,581 | INFO     | pipeline | STEP 6 / 6  ▸  Candidate Ranking
+2026-03-24 01:56:32,582 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:32,587 | INFO     | candidate_ranking | Top 50 candidates (rank_score range: 0.819 – 0.859)
+2026-03-24 01:56:32,589 | INFO     | candidate_ranking | Saved ranked candidates → outputs/ranked_candidates.csv
+2026-03-24 01:56:32,597 | INFO     | pipeline | Saved ranked candidates → outputs/ranked_candidates.csv
+2026-03-24 01:56:32,597 | INFO     | pipeline | ============================================================
+2026-03-24 01:56:32,598 | INFO     | pipeline | STAGE 1 COMPLETE  (9.9 s)
+2026-03-24 01:56:32,598 | INFO     | pipeline | Output directory: outputs/
+2026-03-24 01:56:32,598 | INFO     | pipeline | ============================================================

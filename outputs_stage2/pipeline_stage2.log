@@ -1,0 +1,85 @@
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | STEP 1 / 6  ▸  Dataset Generation
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:34 | INFO     | stage2_dataset_builder | Loading Stage-1 shortlist from outputs/ranked_candidates.csv
+2026-03-24 01:56:34 | INFO     | stage2_dataset_builder | Selected top 50 substrates
+2026-03-24 01:56:34 | INFO     | stage2_dataset_builder | Generated 400 substrate–coating pairs (50 substrates × 8 coatings)
+2026-03-24 01:56:34 | INFO     | stage2_dataset_builder | Saved pairs dataset → outputs_stage2/substrate_coating_pairs.csv
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | STEP 2 / 6  ▸  Feature Engineering
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:34 | INFO     | stage2_feature_engineering | Engineering Stage-2 interface features for 400 pairs…
+2026-03-24 01:56:34 | INFO     | stage2_feature_engineering | Stage-2 feature matrix shape (including physics vars): (400, 35)
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | STEP 3 / 6  ▸  Label Generation (Physics-Informed)
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:34 | INFO     | stage2_label_generation | Generating Stage-2 target labels for 400 pairs…
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   Auto-threshold: 0.7330
+2026-03-24 01:56:34 | INFO     | stage2_label_generation | Physics vs Label Correlation: 0.769
+2026-03-24 01:56:34 | INFO     | stage2_label_generation | Pass Rate: 50.0%
+2026-03-24 01:56:34 | INFO     | stage2_label_generation | === Per-Coating Pass Rates ===
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   Al2O3              : 26/50 (52%)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   Au                 : 26/50 (52%)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   CrN                : 25/50 (50%)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   DLC                : 27/50 (54%)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   GraphiticCarbon    : 26/50 (52%)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   SiC                : 25/50 (50%)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   TiN                : 23/50 (46%)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   WC                 : 22/50 (44%)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation | === Stage-2 Labelling Summary ===
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   physics_score range: 0.000 – 1.000 (mean: 0.711, std: 0.191)
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   threshold: 0.7330
+2026-03-24 01:56:34 | INFO     | stage2_label_generation |   PASS=200, FAIL=200, pass_rate=50.0%
+2026-03-24 01:56:34 | INFO     | stage2_label_generation | Saved Stage-2 labelled dataset → outputs_stage2/data_labelled_stage2.csv
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ML feature matrix: 28 features (dropped 7 scoring cols)
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | Physics vs Label Correlation: 0.769
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | STEP 4 / 6  ▸  Model Training (5-fold CV)
+2026-03-24 01:56:34 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:34 | INFO     | stage2_model_training | Training Reg_RandomForest (5-fold CV) …
+2026-03-24 01:56:35 | INFO     | stage2_model_training |   Reg_RandomForest  →  RMSE=0.1012  R²=0.7183
+2026-03-24 01:56:35 | INFO     | stage2_model_training | Training Reg_GradientBoosting (5-fold CV) …
+2026-03-24 01:56:36 | INFO     | stage2_model_training |   Reg_GradientBoosting  →  RMSE=0.0750  R²=0.8451
+2026-03-24 01:56:36 | INFO     | stage2_model_training | Training Clf_RandomForest (5-fold CV) …
+2026-03-24 01:56:39 | INFO     | stage2_model_training |   Clf_RandomForest  →  Accuracy=0.7775  F1=0.8069  ROC_AUC=0.8978
+2026-03-24 01:56:39 | INFO     | stage2_model_training | Training Clf_GradientBoosting (5-fold CV) …
+2026-03-24 01:56:40 | INFO     | stage2_model_training |   Clf_GradientBoosting  →  Accuracy=0.9050  F1=0.9087  ROC_AUC=0.9615
+2026-03-24 01:56:40 | INFO     | stage2_model_training | Saved model → outputs_stage2/model_stage2_Reg_RandomForest.joblib
+2026-03-24 01:56:40 | INFO     | stage2_model_training | Saved model → outputs_stage2/model_stage2_Reg_GradientBoosting.joblib
+2026-03-24 01:56:40 | INFO     | stage2_model_training | Saved model → outputs_stage2/model_stage2_Clf_RandomForest.joblib
+2026-03-24 01:56:40 | INFO     | stage2_model_training | Saved model → outputs_stage2/model_stage2_Clf_GradientBoosting.joblib
+2026-03-24 01:56:40 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:40 | INFO     | pipeline.stage2 | STEP 4.5 ▸ System Dataset Model (Real Data)
+2026-03-24 01:56:40 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | System score stats: min=0.000 max=1.000 mean=0.353
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | STEP 5 / 6  ▸  Evaluation & Plots
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:42 | INFO     | stage2_evaluation | Saved ROC curves → outputs_stage2/roc_curves_stage2.png
+2026-03-24 01:56:42 | INFO     | stage2_evaluation | Saved feature importance → outputs_stage2/feature_importance_stage2.png
+2026-03-24 01:56:42 | INFO     | stage2_evaluation | Saved score distribution → outputs_stage2/stage2_score_distribution.png
+2026-03-24 01:56:42 | INFO     | stage2_evaluation | Saved CV metrics → outputs_stage2/cv_metrics_stage2.csv
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | 
+Cross-Validation Metrics:
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | STEP 6 / 6  ▸  Candidate Ranking (Hybrid)
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:42 | INFO     | stage2_candidate_ranking | Ranking 400 substrate–coating pairs …
+2026-03-24 01:56:42 | INFO     | stage2_candidate_ranking | Saved final candidate ranking → outputs_stage2/final_substrate_coating_candidates.csv
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | 
+🏆 Top 10 Substrate–Coating Systems:
+
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | 
+============================================================
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | STAGE-2 PIPELINE COMPLETE  (8.4 s)
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | ============================================================
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 | Outputs saved to: outputs_stage2/
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • substrate_coating_pairs.csv             – pair dataset
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • features_stage2.csv                     – feature matrix
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • data_labelled_stage2.csv                – labelled pairs
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • cv_metrics_stage2.csv                   – CV metrics
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • roc_curves_stage2.png                   – ROC curves
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • feature_importance_stage2.png           – feature importances
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • stage2_score_distribution.png           – score distribution
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • model_stage2_*.joblib                   – serialised models
+2026-03-24 01:56:42 | INFO     | pipeline.stage2 |   • final_substrate_coating_candidates.csv  – ranked shortlist

@@ -1,0 +1,29 @@
+2026-03-24 01:56:45,022  INFO      STEP 1 — Loading final candidates …
+2026-03-24 01:56:45,031  INFO      Loaded 24 candidate systems from Pareto front.
+2026-03-24 01:56:45,031  INFO      STEP 2 — Running DOE constraint checks …
+2026-03-24 01:56:45,031  INFO      Running Stage-4 DOE Validation against 24 systems…
+2026-03-24 01:56:45,034  INFO      ✓ System sys_0005 (Mo3P + DLC) passed all DOE constraints.
+2026-03-24 01:56:45,034  INFO      ✓ System sys_0051 (Si2Os + DLC) passed all DOE constraints.
+2026-03-24 01:56:45,034  INFO      ✓ System sys_0036 (Ho15C19 + DLC) passed all DOE constraints.
+2026-03-24 01:56:45,035  INFO      ✓ System sys_0014 (Cu9Se5 + Au) passed all DOE constraints.
+2026-03-24 01:56:45,035  INFO      ✓ System sys_0049 (Ga17Rh10 + DLC) passed all DOE constraints.
+2026-03-24 01:56:45,035  INFO      ✓ System sys_0041 (CrAs2 + Au) passed all DOE constraints.
+2026-03-24 01:56:45,035  INFO      ✓ System sys_0026 (MoAs2 + Au) passed all DOE constraints.
+2026-03-24 01:56:45,035  INFO      ✓ System sys_0085 (In7Cu10 + Au) passed all DOE constraints.
+2026-03-24 01:56:45,035  INFO      === Stage-4 DOE Validation Summary ===
+2026-03-24 01:56:45,035  INFO      Total Systems Validated: 24
+2026-03-24 01:56:45,036  INFO      Constraints Passed (Count / %%):
+2026-03-24 01:56:45,036  INFO        electrical   :   24 (100.0%)
+2026-03-24 01:56:45,036  INFO        thermal      :   22 (91.7%)
+2026-03-24 01:56:45,036  INFO        strength     :   24 (100.0%)
+2026-03-24 01:56:45,036  INFO        stability    :   24 (100.0%)
+2026-03-24 01:56:45,036  INFO        corrosion    :   11 (45.8%)
+2026-03-24 01:56:45,036  INFO        hydrogen     :   11 (45.8%)
+2026-03-24 01:56:45,036  INFO        weight       :   11 (45.8%)
+2026-03-24 01:56:45,036  INFO        cost         :   24 (100.0%)
+2026-03-24 01:56:45,036  INFO      -------------------------------------
+2026-03-24 01:56:45,036  INFO        ALL PASSED   :    8 (33.3%)
+2026-03-24 01:56:45,037  INFO      Saved validation report → outputs_stage4/doe_validation_results.csv
+2026-03-24 01:56:45,037  INFO      Validation complete.
+2026-03-24 01:56:45,038  INFO      STEP 4 — Generating constraint pass-count chart …
+2026-03-24 01:56:45,204  INFO      Saved constraint pass-count chart → outputs_stage4/doe_constraint_pass_counts.png
