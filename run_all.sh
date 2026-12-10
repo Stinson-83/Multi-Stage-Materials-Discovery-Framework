@@ -1,8 +1,8 @@
 #!/bin/bash
-export MP_API_KEY="Flr4gk1q4suME5ms2ufjSmKbikXm4eD0"
+# Set your Materials Project key first:  export MP_API_KEY=<your-key>
 
 if [ -z "$MP_API_KEY" ]; then
-    echo "ERROR: MP_API_KEY is not set. Aborting."
+    echo "ERROR: MP_API_KEY is not set. Get one at https://next-gen.materialsproject.org/api and export it."
     exit 1
 fi
 
